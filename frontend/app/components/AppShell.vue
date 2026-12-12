@@ -1,13 +1,13 @@
 <script setup lang="ts">
-const props = defineProps<{ title: string, action?: boolean }>()
+const props = defineProps<{ title: string, action?: boolean, actionTo?: string, actionLabel?: string }>()
 const route = useRoute()
 const drawer = ref(false)
 const { request, token } = useBrewApi()
 const nav = [
   { label: 'Dashboard', icon: 'i-lucide-house', path: '/' },
   { label: 'Data Bahan', icon: 'i-lucide-package', path: '/ingredients' },
-  { label: 'Pembelian Bahan', icon: 'i-lucide-shopping-basket' },
-  { label: 'Pengolahan Bahan', icon: 'i-lucide-arrow-left-right' },
+  { label: 'Pembelian Bahan', icon: 'i-lucide-shopping-basket', path: '/purchases' },
+  { label: 'Pengolahan Bahan', icon: 'i-lucide-arrow-left-right', path: '/processings' },
   { label: 'Menu & Resep', icon: 'i-lucide-coffee' },
   { label: 'Analisis Keuntungan', icon: 'i-lucide-chart-no-axes-combined' },
   { label: 'Pengaturan', icon: 'i-lucide-settings' }
@@ -70,13 +70,15 @@ watch(
             :class="{
               active:
                 (item.path === '/ingredients' && route.path.startsWith('/ingredients'))
+                || (item.path === '/purchases' && route.path.startsWith('/purchases'))
+                || (item.path === '/processings' && route.path.startsWith('/processings'))
                 || (item.path === '/' && route.path === '/')
             }"
           ><UIcon :name="item.icon" /><span>{{ item.label }}</span></NuxtLink>
           <span
             v-else
             class="nav-item unavailable"
-            :title="`${item.label} belum tersedia pada Phase 2`"
+            :title="`${item.label} belum tersedia`"
           ><UIcon :name="item.icon" /><span>{{ item.label }}</span></span>
         </template>
       </nav>
@@ -105,7 +107,7 @@ watch(
           @click="drawer = !drawer"
         /><span>{{ props.title }}</span>
         <div class="topbar-actions">
-          <UButton v-if="action" to="/ingredients/create" color="primary" icon="i-lucide-plus" class="app-btn" label="Tambah Bahan" />
+          <UButton v-if="action" :to="actionTo || '/ingredients/create'" color="primary" icon="i-lucide-plus" class="app-btn" :label="actionLabel || 'Tambah Bahan'" />
           <div class="avatar mobile-avatar">
             MD
           </div>

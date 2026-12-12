@@ -20,6 +20,73 @@ export interface Ingredient {
   is_referenced: boolean
 }
 
+export interface MenuUsage {
+  menu_id: number
+  name: string
+  quantity: string
+  status: string
+  cost?: string | null
+}
+
+export interface Purchase {
+  id: number
+  purchase_date: string
+  quantity: string
+  total_price: string
+  unit_cost: string
+  is_latest: boolean
+  ingredient: { id: number, name: string, unit: string }
+  previous_source?: { id: number, date: string, unit_cost: string } | null
+  difference?: string | null
+  difference_percent?: string | null
+  menu_usages?: MenuUsage[]
+}
+
+export interface Processing {
+  id: number
+  processing_date: string
+  input_quantity: string
+  output_quantity: string
+  total_cost: string
+  source_unit_cost: string
+  output_unit_cost: string
+  loss_quantity: string
+  loss_percent: string
+  yield_percent: string
+  is_latest: boolean
+  purchase: {
+    id: number
+    date: string
+    quantity: string
+    total_price: string
+    ingredient: { id: number, name: string }
+  }
+  output_ingredient: { id: number, name: string }
+  menu_usages?: MenuUsage[]
+}
+
+export interface PurchasePreview {
+  ingredient: { id: number, name: string, unit: string }
+  previous_cost: string | null
+  previous_date: string | null
+  new_cost: string
+  current_cost_after_save: string
+  difference: string | null
+  difference_percent: string | null
+  will_be_latest: boolean
+}
+
+export interface ProcessingPreview {
+  source: { id: number, name: string }
+  output: { id: number, name: string }
+  source_unit_cost: string
+  total_cost: string
+  output_unit_cost: string
+  loss_quantity: string
+  loss_percent: string
+  yield_percent: string
+}
+
 export function useBrewApi() {
   const config = useRuntimeConfig()
   const token = useCookie<string | null>('brewcost_token', { sameSite: 'lax' })
@@ -58,6 +125,16 @@ export function shortDate(value: string | null): string {
     year: 'numeric',
     timeZone: 'UTC'
   }).format(new Date(`${value}T00:00:00Z`))
+}
+
+export function quantity(value: string | number | null, digits = 4): string {
+  if (value === null || value === undefined) return '—'
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits }).format(Number(value))
+}
+
+export function costPerUnit(value: string | null, unit: string): string {
+  if (value === null) return '—'
+  return `${rupiah(value, Number(value) % 1 ? 2 : 0)}/${unit === 'gram' ? 'g' : unit}`
 }
 
 export function ingredientType(value: string): string {

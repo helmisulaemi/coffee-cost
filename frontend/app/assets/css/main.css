@@ -4,6 +4,7 @@
 @import '@fontsource/public-sans/700.css';
 @import 'tailwindcss';
 @import '@nuxt/ui';
+@import './transactions.css';
 
 :root {
   font-family: 'Public Sans', Arial, sans-serif;

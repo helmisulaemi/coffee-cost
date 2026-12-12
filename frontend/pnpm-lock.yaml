@@ -191,6 +191,9 @@ importers:
       '@iconify-json/simple-icons':
         specifier: ^1.2.104
         version: 1.2.104
+      '@internationalized/date':
+        specifier: ^3.12.4
+        version: 3.12.4
       '@nuxt/ui':
         specifier: ^4.13.1
         version: 4.13.1(222bd8143340233315e1258f5f983589)
