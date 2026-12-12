@@ -50,7 +50,10 @@ onMounted(async () => {
               </div><div class="menu-largest">
                 <small>Kontributor terbesar</small><p>{{ composition[0]?.name }} · {{ rupiahFlexible(composition[0]?.subtotal || null) }} per gelas</p>
               </div>
-            </template><UAlert v-else color="warning" variant="soft" :description="`Biaya ${menu.missing_ingredients.join(', ')} belum tersedia.`" />
+            </template><UAlert v-else-if="menu.status === 'INCOMPLETE'" color="warning" variant="soft" :description="`Biaya ${menu.missing_ingredients.join(', ')} belum tersedia.`" />
+            <div v-if="menu.status === 'INCOMPLETE'" class="menu-repair-links">
+              <UButton v-for="action in missingCostActions(menu.recipes)" :key="action.to" :to="action.to" :label="action.label" color="warning" variant="link" />
+            </div>
           </aside>
         </div>
         <UAlert color="info" variant="soft" title="Tentang laba per gelas" description="Laba berdasarkan biaya bahan, belum termasuk biaya operasional seperti sewa, listrik, dan gaji." class="menu-alert" />

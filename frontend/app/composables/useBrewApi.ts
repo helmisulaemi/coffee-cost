@@ -126,6 +126,15 @@ export type MenuPreview = Omit<MenuSummary, 'id' | 'name'>
 export interface MenuCounts { total: number, profit: number, loss: number, break_even: number, incomplete: number }
 export interface BrewUser { id: number, name: string, email: string, shop_name: string | null, theme_preference: 'light' | 'dark' | 'system' }
 
+export function missingCostActions(recipes: MenuRecipe[]) {
+  return recipes.filter(recipe => recipe.unit_cost === null).map(recipe => ({
+    to: recipe.type === 'processed'
+      ? `/processings/create?output_ingredient_id=${recipe.ingredient_id}`
+      : `/purchases/create?ingredient_id=${recipe.ingredient_id}`,
+    label: recipe.type === 'processed' ? `Catat pengolahan ${recipe.name}` : `Tambah pembelian ${recipe.name}`
+  }))
+}
+
 export function useBrewApi() {
   const config = useRuntimeConfig()
   const token = useCookie<string | null>('brewcost_token', { sameSite: 'lax' })
@@ -143,7 +152,7 @@ export function useBrewApi() {
       const status = error as { status?: number, statusCode?: number }
       if ((status.status === 401 || status.statusCode === 401) && token.value) {
         token.value = null
-        if (import.meta.client) await navigateTo('/login')
+        if (import.meta.client) await navigateTo({ path: '/login', query: { redirect: window.location.pathname + window.location.search } })
       }
       throw error
     }

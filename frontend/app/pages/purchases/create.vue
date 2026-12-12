@@ -3,6 +3,7 @@ import type { PurchasePreview } from '~/composables/useBrewApi'
 
 definePageMeta({ middleware: 'auth' })
 const { request } = useBrewApi()
+const route = useRoute()
 const submission = useTransactionSubmit('purchase')
 const ingredients = ref<Array<{ id: number, name: string, unit: string }>>([])
 const ingredientId = ref('')
@@ -24,7 +25,11 @@ onMounted(async () => {
     amount.value = String(submission.pendingPayload.quantity || '')
     totalPrice.value = String(submission.pendingPayload.total_price || '')
   }
-  try { ingredients.value = (await request<{ data: typeof ingredients.value }>('/purchases/options')).data } catch (e) { previewError.value = apiMessage(e) }
+  try {
+    ingredients.value = (await request<{ data: typeof ingredients.value }>('/purchases/options')).data
+    const selected = String(route.query.ingredient_id || '')
+    if (!submission.pendingPayload && ingredients.value.some(item => String(item.id) === selected)) ingredientId.value = selected
+  } catch (e) { previewError.value = apiMessage(e) }
 })
 let timer: ReturnType<typeof setTimeout>
 let previewVersion = 0

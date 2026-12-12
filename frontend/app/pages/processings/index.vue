@@ -116,9 +116,9 @@ onMounted(load)
       <p v-if="!pending && !items.length" class="tx-muted">
         Belum ada pengolahan yang sesuai filter.
       </p>
-      <div class="tx-batch-note tx-desktop-only">
+      <!-- <div class="tx-batch-note tx-desktop-only">
         <strong>Biaya hasil dicatat per batch</strong><p>Berat awal, berat hasil, dan susut menunjukkan proses ini. Tidak ada saldo stok atau sisa persediaan pada P0.</p>
-      </div>
+      </div> -->
     </div>
   </AppShell>
 </template>

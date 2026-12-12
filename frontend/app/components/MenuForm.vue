@@ -7,7 +7,7 @@ interface Row { key: number, ingredientId: string, quantity: string }
 const { request } = useBrewApi()
 const router = useRouter()
 const route = useRoute()
-const saveRequest = useIdempotentSave(props.menuId ? `menu-${props.menuId}` : 'menu-create')
+const saveRequest = useIdempotentSave(props.menuId ? `menu-${props.menuId}` : 'menu-create', { safeRecovery: true })
 const options = ref<Option[]>([])
 const name = ref('')
 const sellingPrice = ref('')
@@ -19,6 +19,7 @@ const loadError = ref('')
 const leaveOpen = ref(false)
 let pendingRoute = ''
 let skipGuard = false
+let disposed = false
 let nextKey = 0
 const initialSignature = ref('')
 let removeRouteGuard: (() => void) | undefined
@@ -37,6 +38,8 @@ const validRows = computed(() => rows.value.length > 0 && rows.value.every(row =
 const selectedIngredientCount = computed(() => rows.value.filter(row => row.ingredientId).length)
 const canPreview = computed(() => numericPrice.value > 0 && validRows.value)
 const canAdd = computed(() => rows.value.length < options.value.length)
+const locked = computed(() => saveRequest.pending.value || saveRequest.uncertain.value)
+const missingActions = computed(() => missingCostActions(preview.value?.recipes || []))
 const ingredientOptions = (key: number) => options.value.filter(option => !rows.value.some(row => row.key !== key && row.ingredientId === String(option.id)))
   .map(option => ({ label: option.name, value: String(option.id) }))
 const line = (row: Row) => preview.value?.recipes.find(item => item.ingredient_id === Number(row.ingredientId))
@@ -65,21 +68,25 @@ onMounted(async () => {
       addRow()
     }
     initialSignature.value = signature.value
-    if (saveRequest.pendingBody) restore(saveRequest.pendingBody)
   } catch (cause) { loadError.value = apiMessage(cause) }
+  if (saveRequest.pendingBody) restore(saveRequest.pendingBody)
+  if (saveRequest.uncertain.value) await checkStatus()
+  if (disposed || skipGuard) return
   window.addEventListener('beforeunload', beforeUnload)
   const formPath = route.path
   removeRouteGuard = router.beforeEach((to, from) => from.path === formPath ? confirmLeave(to.fullPath) : true)
 })
 onUnmounted(() => {
+  disposed = true
   window.removeEventListener('beforeunload', beforeUnload)
   removeRouteGuard?.()
 })
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (dirty.value) { event.preventDefault(); event.returnValue = '' }
+  if (dirty.value || saveRequest.uncertain.value) { event.preventDefault(); event.returnValue = '' }
 }
 function confirmLeave(path: string): boolean {
-  if (skipGuard || !dirty.value) return true
+  if (path.startsWith('/login')) return true
+  if (skipGuard || (!dirty.value && !saveRequest.uncertain.value)) return true
   pendingRoute = path
   leaveOpen.value = true
   return false
@@ -111,16 +118,22 @@ watch(body, () => {
 }, { deep: true })
 
 async function save() {
+  if (locked.value) return
   if (!name.value.trim() || numericPrice.value <= 0 || !validRows.value) {
     saveRequest.error.value = 'Isi nama, harga jual lebih besar dari nol, dan setidaknya satu baris resep yang valid.'
     return
   }
   const result = await saveRequest.submit<{ data: MenuSummary }>(props.menuId ? `/menus/${props.menuId}` : '/menus', props.menuId ? 'PUT' : 'POST', body.value)
+  await finishSave(result)
+}
+async function finishSave(result: { data: MenuSummary } | null) {
   if (result?.data.id) {
     skipGuard = true
     await navigateTo(`/menus/${result.data.id}`)
   }
 }
+async function checkStatus() { await finishSave(await saveRequest.reconcile<{ data: MenuSummary }>()) }
+async function retrySave() { await finishSave(await saveRequest.retry<{ data: MenuSummary }>(props.menuId ? `/menus/${props.menuId}` : '/menus', props.menuId ? 'PUT' : 'POST')) }
 </script>
 
 <template>
@@ -136,11 +149,11 @@ async function save() {
             <h2>Informasi menu</h2><p>Harga jual berlaku per gelas dan harus lebih besar dari nol.</p>
             <div class="menu-info-fields">
               <UFormField label="Nama menu *" name="name" :error="saveRequest.fieldErrors.value.name">
-                <UInput v-model="name" variant="none" class="w-full" :ui="{ base: 'field' }" />
+                <UInput v-model="name" variant="none" class="w-full" :ui="{ base: 'field' }" :disabled="locked" />
               </UFormField>
               <UFormField label="Harga jual *" name="selling_price" :error="saveRequest.fieldErrors.value.selling_price">
                 <div class="menu-money-input">
-                  <span>Rp</span><UInput v-model="sellingPrice" type="text" inputmode="decimal" variant="none" class="w-full" :ui="{ base: 'field' }" @blur="formatPrice" />
+                  <span>Rp</span><UInput v-model="sellingPrice" type="text" inputmode="decimal" variant="none" class="w-full" :ui="{ base: 'field' }" :disabled="locked" @blur="formatPrice" />
                 </div>
               </UFormField>
             </div>
@@ -151,21 +164,24 @@ async function save() {
               <span>BAHAN</span><span>JUMLAH</span><span>SATUAN</span><span>BIAYA/SATUAN</span><span>SUBTOTAL</span>
             </div>
             <div v-for="row in rows" :key="row.key" class="menu-recipe-row">
-              <div><USelectMenu v-model="row.ingredientId" value-key="value" :items="ingredientOptions(row.key)" placeholder="Cari bahan..." class="w-full" /><small v-if="line(row)?.source_date">{{ line(row)?.source_type === 'processing' ? 'Pengolahan' : 'Pembelian' }} · {{ shortDate(line(row)?.source_date || null) }}</small><small v-else-if="line(row)?.unit_cost === null" class="menu-warning-text">Biaya belum tersedia</small></div>
+              <div><USelectMenu v-model="row.ingredientId" value-key="value" :items="ingredientOptions(row.key)" placeholder="Cari bahan..." class="w-full" :disabled="locked" /><small v-if="line(row)?.source_date">{{ line(row)?.source_type === 'processing' ? 'Pengolahan' : 'Pembelian' }} · {{ shortDate(line(row)?.source_date || null) }}</small><small v-else-if="line(row)?.unit_cost === null" class="menu-warning-text">Biaya belum tersedia</small></div>
               <UFormField :name="`recipes.${rows.findIndex(item => item.key === row.key)}.quantity`" :error="saveRequest.fieldErrors.value[`recipes.${rows.findIndex(item => item.key === row.key)}.quantity`]">
-                <UInput v-model="row.quantity" type="text" inputmode="decimal" variant="none" class="w-full" :ui="{ base: 'field' }" />
+                <UInput v-model="row.quantity" type="text" inputmode="decimal" variant="none" class="w-full" :ui="{ base: 'field' }" :disabled="locked" />
               </UFormField>
               <span>{{ unit(row) }}</span><span class="menu-unit-cost">{{ line(row)?.unit_cost ? costPerUnit(line(row)!.unit_cost, unit(row)) : '—' }}</span><span class="menu-subtotal">{{ line(row)?.subtotal ? rupiahFlexible(line(row)!.subtotal) : '—' }}</span>
-              <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" :aria-label="`Hapus ${options.find(item => String(item.id) === row.ingredientId)?.name || 'bahan'}`" @click="rows.splice(rows.indexOf(row), 1)" />
+              <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" :disabled="locked" :aria-label="`Hapus ${options.find(item => String(item.id) === row.ingredientId)?.name || 'bahan'}`" @click="rows.splice(rows.indexOf(row), 1)" />
             </div>
-            <UButton label="+ Tambah Bahan" color="neutral" variant="outline" :disabled="!canAdd" class="menu-add-row" @click="addRow()" />
+            <UButton label="+ Tambah Bahan" color="neutral" variant="outline" :disabled="!canAdd || locked" class="menu-add-row" @click="addRow()" />
             <p class="menu-recipe-note">
               Bahan yang sudah dipilih tidak ditawarkan lagi. Biaya baris dibaca dari sumber terbaru.
             </p>
           </section>
           <UAlert v-if="saveRequest.error.value" :color="saveRequest.uncertain.value ? 'warning' : 'error'" variant="soft" :description="saveRequest.error.value" class="menu-alert" />
+          <div v-if="saveRequest.uncertain.value" class="menu-recovery-actions">
+            <UButton label="Periksa status" color="neutral" variant="outline" :loading="saveRequest.pending.value" :disabled="saveRequest.pending.value" @click="checkStatus" /><UButton label="Coba kembali" color="warning" variant="soft" :disabled="saveRequest.pending.value" @click="retrySave" />
+          </div>
           <div class="card menu-form-actions">
-            <UButton label="Batal" color="neutral" variant="outline" @click="navigateTo(props.menuId ? `/menus/${props.menuId}` : '/menus')" /><UButton type="submit" color="primary" class="app-btn" :label="props.menuId ? 'Simpan Perubahan' : 'Simpan Menu'" :loading="saveRequest.pending.value" :disabled="saveRequest.pending.value" />
+            <UButton label="Batal" color="neutral" variant="outline" @click="navigateTo(props.menuId ? `/menus/${props.menuId}` : '/menus')" /><UButton type="submit" color="primary" class="app-btn" :label="props.menuId ? 'Simpan Perubahan' : 'Simpan Menu'" :loading="saveRequest.pending.value" :disabled="locked" />
           </div>
         </form>
         <aside class="card menu-panel menu-summary">
@@ -175,7 +191,15 @@ async function save() {
             <span>Harga jual</span><strong>{{ rupiah(apiPrice || null) }}</strong>
           </div>
           <div class="card menu-summary-box">
-            <h3>Ringkasan keuntungan</h3><template v-if="preview">
+            <h3>Ringkasan keuntungan</h3><template v-if="preview?.status === 'INCOMPLETE'">
+              <p class="menu-warning-text">
+                Modal —
+              </p><p class="menu-warning-text">
+                Laba/rugi —
+              </p><p class="menu-warning-text">
+                Margin — · Biaya belum lengkap
+              </p>
+            </template><template v-else-if="preview">
               <p>Modal {{ rupiah(preview.cost, 2) }}</p><p :class="preview.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">
                 {{ preview.status === 'LOSS' ? 'Rugi' : 'Laba' }} {{ signedRupiah(preview.profit) }}
               </p><p :class="preview.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">
@@ -191,12 +215,15 @@ async function save() {
             </div><p>Modal {{ formatPercent(String(Number(preview.cost) / numericPrice * 100)) }} <span>Laba {{ formatPercent(preview.margin_percent) }}</span></p>
           </div>
           <UAlert v-if="preview?.status === 'INCOMPLETE'" color="warning" variant="soft" :description="`Biaya ${preview.missing_ingredients.join(', ')} belum tersedia. Modal dan laba belum dapat dihitung.`" class="menu-alert" />
+          <div v-if="missingActions.length" class="menu-repair-links">
+            <UButton v-for="action in missingActions" :key="action.to" :to="action.to" :label="action.label" color="warning" variant="link" />
+          </div>
           <UAlert v-if="previewError" color="error" variant="soft" :description="previewError" class="menu-alert" />
           <UAlert color="info" variant="soft" title="Nilai pratinjau" description="Laba dihitung dari bahan, belum termasuk biaya operasional." class="menu-summary-note" />
         </aside>
       </div>
     </div>
-    <UModal v-model:open="leaveOpen" title="Tinggalkan halaman?" description="Perubahan menu belum disimpan. Anda dapat melanjutkan mengedit atau meninggalkan halaman tanpa menyimpan draf.">
+    <UModal v-model:open="leaveOpen" title="Tinggalkan halaman?" :description="saveRequest.uncertain.value ? 'Status penyimpanan belum pasti. Permintaan yang sama dapat diperiksa kembali saat Anda membuka halaman ini.' : 'Perubahan menu belum disimpan. Anda dapat melanjutkan mengedit atau meninggalkan halaman tanpa menyimpan draf.'">
       <template #footer>
         <UButton label="Lanjut mengedit" color="neutral" variant="outline" @click="leaveOpen = false" /><UButton label="Tinggalkan" color="warning" @click="leave" />
       </template>

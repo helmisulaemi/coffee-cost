@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { request } = useBrewApi()
 const { setUser } = useBrewUser()
+const route = useRoute()
 const email = ref('dimas@kedaimasdimas.id')
 const password = ref('')
 const showPassword = ref(false)
@@ -25,7 +26,8 @@ async function submit() {
     })
     session.value = result.token
     setUser(result.user)
-    await navigateTo('/ingredients')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    await navigateTo(redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.startsWith('/login') ? redirect : '/ingredients')
   } catch (e) {
     error.value = apiMessage(e)
   } finally {

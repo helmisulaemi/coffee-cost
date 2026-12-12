@@ -4,6 +4,7 @@ import type { ProcessingPreview } from '~/composables/useBrewApi'
 definePageMeta({ middleware: 'auth' })
 interface SourceOption { id: number, date: string, quantity: string, unit_cost: string, ingredient: { id: number, name: string } }
 const { request } = useBrewApi()
+const route = useRoute()
 const submission = useTransactionSubmit('processing')
 const sources = ref<SourceOption[]>([])
 const outputs = ref<Array<{ id: number, name: string }>>([])
@@ -33,6 +34,8 @@ onMounted(async () => {
     const response = await request<{ data: { purchases: SourceOption[], output_ingredients: typeof outputs.value } }>('/processings/options')
     sources.value = response.data.purchases
     outputs.value = response.data.output_ingredients
+    const selected = String(route.query.output_ingredient_id || '')
+    if (!submission.pendingPayload && outputs.value.some(item => String(item.id) === selected)) outputId.value = selected
   } catch (e) { previewError.value = apiMessage(e) }
 })
 let timer: ReturnType<typeof setTimeout>

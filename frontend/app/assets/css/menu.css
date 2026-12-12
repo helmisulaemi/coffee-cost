@@ -8,6 +8,10 @@
 .menu-heading p { margin: 3px 0 0; }
 .menu-alert { margin-top: 20px; }
 .menu-muted { padding: 16px; color: var(--muted); }
+.menu-empty-state { padding: 24px 16px; text-align: center; }
+.menu-empty-state p { margin-bottom: 12px; }
+.menu-repair-links, .menu-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.menu-repair-links { flex-direction: column; align-items: flex-start; }
 .menu-profit-text { color: #176a48; }
 .menu-loss-text { color: #dc2626; }
 .menu-warning-text { color: #b45309 !important; }

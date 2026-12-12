@@ -10,6 +10,7 @@ const page = ref(1)
 const search = ref('')
 const status = ref('all')
 const sort = ref('name_asc')
+const filtered = computed(() => !!search.value.trim() || status.value !== 'all' || sort.value !== 'name_asc')
 const pending = ref(false)
 const error = ref('')
 const statusOptions = [
@@ -26,17 +27,21 @@ const columns = [
   { accessorKey: 'profit', header: 'LABA/RUGI' }, { accessorKey: 'margin_percent', header: 'MARGIN' },
   { accessorKey: 'status', header: 'STATUS' }, { id: 'actions', header: 'AKSI' }
 ]
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
   pending.value = true
   error.value = ''
   try {
     const result = await request<{ data: MenuSummary[], meta: { total: number }, summary: MenuCounts }>('/menus', {
       query: { search: search.value || undefined, status: status.value === 'all' ? undefined : status.value, sort: sort.value, page: page.value }
     })
-    items.value = result.data
-    summary.value = result.summary
-    total.value = result.meta.total
-  } catch (cause) { error.value = apiMessage(cause) } finally { pending.value = false }
+    if (version === loadVersion) {
+      items.value = result.data
+      summary.value = result.summary
+      total.value = result.meta.total
+    }
+  } catch (cause) { if (version === loadVersion) error.value = apiMessage(cause) } finally { if (version === loadVersion) pending.value = false }
 }
 let timer: ReturnType<typeof setTimeout>
 watch([search, status, sort], () => {
@@ -45,6 +50,11 @@ watch([search, status, sort], () => {
 })
 watch(page, load)
 onMounted(load)
+function resetFilters() {
+  search.value = ''
+  status.value = 'all'
+  sort.value = 'name_asc'
+}
 </script>
 
 <template>
@@ -75,7 +85,7 @@ onMounted(load)
             {{ rupiah(row.original.cost, 2) }}
           </template>
           <template #profit-cell="{ row }">
-            <span :class="row.original.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">{{ signedRupiah(row.original.profit) }}</span>
+            <span :class="row.original.status === 'LOSS' ? 'menu-loss-text' : row.original.status === 'INCOMPLETE' ? 'menu-warning-text' : 'menu-profit-text'">{{ signedRupiah(row.original.profit) }}</span>
           </template>
           <template #margin_percent-cell="{ row }">
             {{ formatPercent(row.original.margin_percent) }}
@@ -90,10 +100,17 @@ onMounted(load)
           <span>{{ total }} menu</span><div><UPagination v-if="total > 10" v-model:page="page" :total="total" :items-per-page="10" />{{ total ? (page - 1) * 10 + 1 : 0 }}–{{ Math.min(page * 10, total) }} dari {{ total }}</div>
         </div>
       </div>
-      <p v-if="!pending && !items.length" class="menu-muted">
-        Tidak ada menu yang sesuai filter.
-      </p>
-      <UAlert v-for="item in items.filter(menu => menu.status === 'INCOMPLETE')" :key="item.id" color="warning" variant="soft" title="Biaya belum lengkap" :description="`${item.name} belum memiliki biaya ${item.missing_ingredients.join(', ')}. Modal, laba/rugi, dan margin ditampilkan sebagai — sampai sumber biaya tersedia.`" class="menu-alert menu-warning-alert" />
+      <div v-if="!pending && !error && !items.length" class="menu-empty-state">
+        <p>{{ filtered ? 'Tidak ada menu yang sesuai filter.' : 'Belum ada menu. Tambahkan menu pertama untuk mulai menghitung biaya dan laba.' }}</p>
+        <UButton v-if="filtered" label="Reset filter" color="neutral" variant="outline" @click="resetFilters" />
+        <UButton v-else to="/menus/create" label="Tambah Menu" color="primary" />
+      </div>
+      <div v-for="item in items.filter(menu => menu.status === 'INCOMPLETE')" :key="item.id">
+        <UAlert color="warning" variant="soft" title="Biaya belum lengkap" :description="`${item.name} belum memiliki biaya ${item.missing_ingredients.join(', ')}. Modal, laba/rugi, dan margin ditampilkan sebagai — sampai sumber biaya tersedia.`" class="menu-alert menu-warning-alert" />
+        <div class="menu-repair-links">
+          <UButton v-for="action in missingCostActions(item.recipes)" :key="action.to" :to="action.to" :label="action.label" color="warning" variant="link" />
+        </div>
+      </div>
     </div>
   </AppShell>
 </template>
