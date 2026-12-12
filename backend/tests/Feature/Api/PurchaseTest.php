@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Ingredient;
+use App\Models\Processing;
 use App\Models\Purchase;
 use App\Models\User;
 use Database\Seeders\IngredientSeeder;
@@ -18,6 +19,7 @@ class PurchaseTest extends TestCase
         $this->getJson('/api/purchases')->assertUnauthorized();
         $this->postJson('/api/purchases/preview')->assertUnauthorized();
         $this->postJson('/api/purchases')->assertUnauthorized();
+        $this->deleteJson('/api/purchases/1')->assertUnauthorized();
     }
 
     public function test_fixture_list_filters_and_totals_are_consistent(): void
@@ -85,5 +87,48 @@ class PurchaseTest extends TestCase
             ->assertJsonPath('data.1.is_latest', true);
         $this->getJson('/api/ingredients/'.$milk->id)->assertOk()
             ->assertJsonPath('data.unit_cost', '30.0000000000000000');
+    }
+
+    public function test_active_recipe_source_is_blocked_but_historical_purchase_can_be_deleted(): void
+    {
+        $this->seed(IngredientSeeder::class);
+        $this->actingAs(User::factory()->create());
+        $milk = Ingredient::query()->where('name', 'Susu')->firstOrFail();
+        $latest = $milk->purchases()->firstOrFail();
+        $historical = $milk->purchases()->skip(1)->firstOrFail();
+
+        $this->getJson('/api/purchases/'.$latest->id)->assertOk()
+            ->assertJsonPath('data.deletion.allowed', false)
+            ->assertJsonPath('data.deletion.reason', 'active_recipe_source');
+        $this->deleteJson('/api/purchases/'.$latest->id)->assertStatus(409)
+            ->assertJsonPath('code', 'DELETE_BLOCKED')
+            ->assertJsonFragment(['message' => 'Pembelian ini menjadi sumber biaya terkini untuk menu Kopi Susu, Caramel Latte, Es Susu, Matcha Latte. Catat pembelian pengganti terlebih dahulu.']);
+        $this->getJson('/api/purchases/'.$historical->id)->assertOk()->assertJsonPath('data.deletion.allowed', true);
+        $this->deleteJson('/api/purchases/'.$historical->id)->assertNoContent();
+        $this->getJson('/api/purchases')->assertOk()->assertJsonPath('summary.total_spend', '446000');
+        $this->getJson('/api/ingredients/'.$milk->id)->assertOk()->assertJsonPath('data.unit_cost', '30.0000000000000000');
+    }
+
+    public function test_purchase_used_by_processing_is_blocked_even_without_recipe(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $purchase = Purchase::factory()->create();
+        Processing::factory()->create(['purchase_id' => $purchase->id]);
+
+        $this->getJson('/api/purchases/'.$purchase->id)->assertOk()
+            ->assertJsonPath('data.deletion.reason', 'used_in_processing');
+        $this->deleteJson('/api/purchases/'.$purchase->id)->assertStatus(409)
+            ->assertJsonPath('code', 'DELETE_BLOCKED');
+        $this->assertDatabaseHas('purchases', ['id' => $purchase->id]);
+    }
+
+    public function test_unreferenced_purchase_can_be_deleted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $purchase = Purchase::factory()->create();
+
+        $this->deleteJson('/api/purchases/'.$purchase->id)->assertNoContent();
+        $this->getJson('/api/purchases/'.$purchase->id)->assertNotFound();
+        $this->assertDatabaseMissing('purchases', ['id' => $purchase->id]);
     }
 }

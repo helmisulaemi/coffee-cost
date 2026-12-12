@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Ingredient;
 use App\Models\Purchase;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PurchaseService
@@ -105,8 +107,50 @@ class PurchaseService
         $data['menu_usages'] = collect($ingredient['menu_usages'])->map(fn (array $usage): array => $usage + [
             'cost' => $ingredient['unit_cost'] !== null ? bcmul($usage['quantity'], $ingredient['unit_cost'], 16) : null,
         ])->all();
+        $data['deletion'] = $this->deletionStatus($purchase);
 
         return $data;
+    }
+
+    /** @return array{allowed: bool, reason: ?string, message: string} */
+    public function deletionStatus(Purchase $purchase): array
+    {
+        if ($purchase->processings()->exists()) {
+            return [
+                'allowed' => false,
+                'reason' => 'used_in_processing',
+                'message' => 'Pembelian ini menjadi sumber pengolahan bahan. Hapus pengolahan terkait terlebih dahulu.',
+            ];
+        }
+
+        $latest = $purchase->ingredient->purchases()->first();
+        if ($latest?->id === $purchase->id) {
+            $menus = $purchase->ingredient->recipes()->with('menu:id,name')->get()
+                ->pluck('menu.name')->filter()->unique()->values()->all();
+            if ($menus !== []) {
+                return [
+                    'allowed' => false,
+                    'reason' => 'active_recipe_source',
+                    'message' => 'Pembelian ini menjadi sumber biaya terkini untuk menu '.implode(', ', $menus).'. Catat pembelian pengganti terlebih dahulu.',
+                ];
+            }
+        }
+
+        return ['allowed' => true, 'reason' => null, 'message' => 'Pembelian ini dapat dihapus. Tindakan ini tidak dapat dibatalkan.'];
+    }
+
+    public function delete(Purchase $purchase): void
+    {
+        DB::transaction(function () use ($purchase): void {
+            $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            Ingredient::query()->whereKey($locked->ingredient_id)->lockForUpdate()->firstOrFail();
+            $status = $this->deletionStatus($locked);
+            if (! $status['allowed']) {
+                throw new DomainException($status['message']);
+            }
+
+            $locked->delete();
+        });
     }
 
     /** @return array<string, mixed> */

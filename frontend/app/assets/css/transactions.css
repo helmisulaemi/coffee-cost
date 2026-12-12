@@ -8,6 +8,10 @@
 .tx-filters .field-label { font-size: 12px; margin-bottom: 6px; }
 .tx-date-trigger { width: 100%; min-height: 36px; justify-content: space-between; border-color: var(--field); border-radius: 6px; background: var(--surface); color: var(--body); font-size: 14px; font-weight: 400; }
 .tx-date-trigger:hover { background: var(--soft); }
+.tx-date-input { width: 100%; min-height: 36px; justify-content: space-between; border-color: var(--field); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
+.tx-date-input:hover { background: var(--soft); }
+.tx-date-input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 2px #338f6633; }
+.tx-date-input-empty { color: var(--muted); }
 .tx-calendar-panel { padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 28px rgb(15 23 42 / 14%); }
 .tx-calendar-actions { display: flex; justify-content: flex-end; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
 .tx-table { overflow: hidden; }
@@ -54,6 +58,10 @@
 .tx-detail-title { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: -22px 0 34px; }
 .tx-detail-title h1 { margin: 0; font-size: 24px; font-weight: 500; }
 .tx-detail-title p { margin: 0; color: var(--muted); font-size: 12px; }
+.tx-detail-delete-row { display: flex; justify-content: flex-end; margin: 20px 0 28px; padding-right: 6px; }
+.tx-delete-trigger { min-width: 170px; justify-content: flex-start; white-space: nowrap; background: #b91c1c; color: #fff; }
+.tx-delete-trigger:hover, .tx-delete-confirm:hover { background: #991b1b; }
+.tx-delete-confirm { background: #b91c1c; color: #fff; }
 .tx-detail-grid { display: grid; grid-template-columns: minmax(0,744px) minmax(0,376px); gap: 16px; }
 .tx-detail-panel > header { padding: 18px 19px 16px; border-bottom: 1px solid var(--border); }
 .tx-detail-body { padding: 23px 19px 30px; }
@@ -129,6 +137,7 @@
   .tx-form-panel .intro { margin: 3px 0 28px; }
   .tx-field { margin-bottom: 22px; }
   .tx-field .field-label { font-weight: 600; }
+  .tx-date-input { min-height: 44px; }
   .tx-form-actions { position: fixed; z-index: 10; left: 0; bottom: 0; width: 100%; border: 1px solid var(--border); background: var(--surface); padding: 12px 16px 14px; }
   .tx-form-actions .secondary { display: none; }
   .tx-form-actions .app-btn:not(.secondary) { width: 100%; min-height: 44px; }
@@ -140,6 +149,9 @@
   .tx-detail-title { display: block; margin: 0 0 24px; }
   .tx-detail-title h1 { font-size: 18px; font-weight: 600; }
   .tx-detail-title p { margin-top: 3px; }
+  .tx-detail-delete-row { display: block; margin: 16px 0 24px; padding-right: 0; }
+  .tx-detail-delete-row > div, .tx-delete-trigger { width: 100%; }
+  .tx-delete-trigger { min-height: 44px; }
   .tx-detail-grid { display: flex; flex-direction: column; gap: 16px; }
   .tx-detail-panel > header { border-bottom: 0; padding: 16px 14px 0; }
   .tx-detail-panel h2 { font-size: 14px; font-weight: 600; }

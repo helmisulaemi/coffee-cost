@@ -91,6 +91,9 @@ onMounted(load)
         <p class="tx-note tx-mobile-only">
           Biaya total {{ rupiah(item.total_cost) }} ÷ {{ quantity(item.output_quantity) }} gram hasil. Tidak menghitung saldo stok.
         </p>
+        <div class="tx-detail-delete-row">
+          <TransactionDeleteAction v-if="item.deletion" :id="item.id" kind="processing" :name="item.output_ingredient.name" :deletion="item.deletion" />
+        </div>
       </template>
     </div>
   </AppShell>

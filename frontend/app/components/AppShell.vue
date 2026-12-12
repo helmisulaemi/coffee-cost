@@ -3,14 +3,16 @@ const props = defineProps<{ title: string, action?: boolean, actionTo?: string, 
 const route = useRoute()
 const drawer = ref(false)
 const { request, token } = useBrewApi()
+const { user, refresh } = useBrewUser()
+const initials = computed(() => user.value?.name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase() || 'MD')
+onMounted(async () => { if (!user.value) { try { await refresh() } catch { /* The API helper handles expired sessions. */ } } })
 const nav = [
   { label: 'Dashboard', icon: 'i-lucide-house', path: '/' },
   { label: 'Data Bahan', icon: 'i-lucide-package', path: '/ingredients' },
   { label: 'Pembelian Bahan', icon: 'i-lucide-shopping-basket', path: '/purchases' },
   { label: 'Pengolahan Bahan', icon: 'i-lucide-arrow-left-right', path: '/processings' },
-  { label: 'Menu & Resep', icon: 'i-lucide-coffee' },
-  { label: 'Analisis Keuntungan', icon: 'i-lucide-chart-no-axes-combined' },
-  { label: 'Pengaturan', icon: 'i-lucide-settings' }
+  { label: 'Menu & Resep', icon: 'i-lucide-coffee', path: '/menus' },
+  { label: 'Pengaturan', icon: 'i-lucide-settings', path: '/settings' }
 ]
 const filter = ref('')
 const visibleNav = computed(() =>
@@ -23,6 +25,7 @@ async function logout() {
     /* Clear local session even if offline. */
   }
   token.value = null
+  user.value = null
   await navigateTo('/login')
 }
 watch(
@@ -38,15 +41,16 @@ watch(
     <aside class="sidebar" :class="{ open: drawer }">
       <div class="sidebar-head">
         <BrewLogo />
-        <p>Kedai Mas Dimas</p>
+        <p>{{ user?.shop_name || 'Kedai Mas Dimas' }}</p>
       </div>
       <div class="sidebar-search">
-        <UInput variant="none"
-                v-model="filter"
-                class="w-full"
-                :ui="{ base: 'field' }"
-                placeholder="Cari halaman..."
-                aria-label="Cari halaman"
+        <UInput
+          v-model="filter"
+          variant="none"
+          class="w-full"
+          :ui="{ base: 'field' }"
+          placeholder="Cari halaman..."
+          aria-label="Cari halaman"
         />
       </div>
       <nav aria-label="Navigasi utama">
@@ -57,10 +61,7 @@ watch(
           <div v-if="index === 1" class="nav-heading">
             MANAJEMEN
           </div>
-          <div v-if="index === 5" class="nav-heading">
-            ANALISIS
-          </div>
-          <div v-if="index === 6" class="nav-heading">
+          <div v-if="item.path === '/settings'" class="nav-heading">
             PENGATURAN
           </div>
           <NuxtLink
@@ -72,6 +73,8 @@ watch(
                 (item.path === '/ingredients' && route.path.startsWith('/ingredients'))
                 || (item.path === '/purchases' && route.path.startsWith('/purchases'))
                 || (item.path === '/processings' && route.path.startsWith('/processings'))
+                || (item.path === '/menus' && route.path.startsWith('/menus'))
+                || (item.path === '/settings' && route.path.startsWith('/settings'))
                 || (item.path === '/' && route.path === '/')
             }"
           ><UIcon :name="item.icon" /><span>{{ item.label }}</span></NuxtLink>
@@ -84,9 +87,9 @@ watch(
       </nav>
       <div class="sidebar-footer">
         <div class="avatar">
-          MD
+          {{ initials }}
         </div>
-        <div><strong>Mas Dimas</strong><small>Pemilik kedai</small></div>
+        <div><strong>{{ user?.name || 'Mas Dimas' }}</strong><small>Pemilik kedai</small></div>
         <UButton class="icon-button" color="neutral" variant="ghost" icon="i-lucide-log-out" title="Keluar" aria-label="Keluar" @click="logout" />
       </div>
     </aside>
@@ -109,7 +112,7 @@ watch(
         <div class="topbar-actions">
           <UButton v-if="action" :to="actionTo || '/ingredients/create'" color="primary" icon="i-lucide-plus" class="app-btn" :label="actionLabel || 'Tambah Bahan'" />
           <div class="avatar mobile-avatar">
-            MD
+            {{ initials }}
           </div>
         </div>
       </header>

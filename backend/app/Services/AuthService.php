@@ -12,7 +12,7 @@ class AuthService
 {
     /**
      * @param  array{email: string, password: string}  $credentials
-     * @return array{token: string, user: array{id: int, name: string, email: string}}
+     * @return array{token: string, user: array<string, int|string|null>}
      */
     public function login(array $credentials): array
     {
@@ -23,7 +23,8 @@ class AuthService
 
         return [
             'token' => $user->createToken('brewcost-web')->plainTextToken,
-            'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
+            'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email,
+                'shop_name' => $user->shop_name, 'theme_preference' => $user->theme_preference],
         ];
     }
 

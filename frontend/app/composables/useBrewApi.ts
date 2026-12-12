@@ -28,6 +28,12 @@ export interface MenuUsage {
   cost?: string | null
 }
 
+export interface TransactionDeletion {
+  allowed: boolean
+  reason: 'used_in_processing' | 'active_recipe_source' | null
+  message: string
+}
+
 export interface Purchase {
   id: number
   purchase_date: string
@@ -40,6 +46,7 @@ export interface Purchase {
   difference?: string | null
   difference_percent?: string | null
   menu_usages?: MenuUsage[]
+  deletion?: TransactionDeletion
 }
 
 export interface Processing {
@@ -63,6 +70,7 @@ export interface Processing {
   }
   output_ingredient: { id: number, name: string }
   menu_usages?: MenuUsage[]
+  deletion?: TransactionDeletion
 }
 
 export interface PurchasePreview {
@@ -86,6 +94,37 @@ export interface ProcessingPreview {
   loss_percent: string
   yield_percent: string
 }
+
+export interface MenuRecipe {
+  ingredient_id: number
+  name: string
+  unit: 'gram' | 'ml' | 'pcs'
+  type: 'raw' | 'processed'
+  quantity: string
+  unit_cost: string | null
+  subtotal: string | null
+  source_type: 'purchase' | 'processing' | null
+  source_id: number | null
+  source_date: string | null
+}
+
+export interface MenuSummary {
+  id: number
+  name: string
+  selling_price: string
+  recipe_count: number
+  recipes: MenuRecipe[]
+  missing_ingredients: string[]
+  cost: string | null
+  profit: string | null
+  margin_percent: string | null
+  status: 'PROFIT' | 'LOSS' | 'BREAK_EVEN' | 'INCOMPLETE'
+  status_label: string
+}
+
+export type MenuPreview = Omit<MenuSummary, 'id' | 'name'>
+export interface MenuCounts { total: number, profit: number, loss: number, break_even: number, incomplete: number }
+export interface BrewUser { id: number, name: string, email: string, shop_name: string | null, theme_preference: 'light' | 'dark' | 'system' }
 
 export function useBrewApi() {
   const config = useRuntimeConfig()
@@ -115,6 +154,19 @@ export function useBrewApi() {
 export function rupiah(value: number | string | null, decimals = 0): string {
   if (value === null || value === undefined) return '—'
   return `Rp${new Intl.NumberFormat('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(value))}`
+}
+
+export function signedRupiah(value: number | string | null, decimals = 2): string {
+  if (value === null || value === undefined) return '—'
+  return `${Number(value) < 0 ? '-' : ''}${rupiah(Math.abs(Number(value)), decimals)}`
+}
+
+export function rupiahFlexible(value: number | string | null): string {
+  return rupiah(value, value !== null && Number(value) % 1 !== 0 ? 2 : 0)
+}
+
+export function formatPercent(value: number | string | null): string {
+  return value === null ? '—' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))}%`
 }
 
 export function shortDate(value: string | null): string {

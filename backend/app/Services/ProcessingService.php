@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Ingredient;
 use App\Models\Processing;
 use App\Models\Purchase;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ProcessingService
@@ -104,8 +106,42 @@ class ProcessingService
         $data['menu_usages'] = collect($ingredient['menu_usages'])->map(fn (array $usage): array => $usage + [
             'cost' => $ingredient['unit_cost'] !== null ? bcmul($usage['quantity'], $ingredient['unit_cost'], 16) : null,
         ])->all();
+        $data['deletion'] = $this->deletionStatus($processing);
 
         return $data;
+    }
+
+    /** @return array{allowed: bool, reason: ?string, message: string} */
+    public function deletionStatus(Processing $processing): array
+    {
+        $latest = $processing->outputIngredient->processings()->first();
+        if ($latest?->id === $processing->id) {
+            $menus = $processing->outputIngredient->recipes()->with('menu:id,name')->get()
+                ->pluck('menu.name')->filter()->unique()->values()->all();
+            if ($menus !== []) {
+                return [
+                    'allowed' => false,
+                    'reason' => 'active_recipe_source',
+                    'message' => 'Pengolahan ini menjadi sumber biaya terkini untuk menu '.implode(', ', $menus).'. Catat pengolahan pengganti terlebih dahulu.',
+                ];
+            }
+        }
+
+        return ['allowed' => true, 'reason' => null, 'message' => 'Pengolahan ini dapat dihapus. Tindakan ini tidak dapat dibatalkan.'];
+    }
+
+    public function delete(Processing $processing): void
+    {
+        DB::transaction(function () use ($processing): void {
+            $locked = Processing::query()->lockForUpdate()->findOrFail($processing->id);
+            Ingredient::query()->whereKey($locked->output_ingredient_id)->lockForUpdate()->firstOrFail();
+            $status = $this->deletionStatus($locked);
+            if (! $status['allowed']) {
+                throw new DomainException($status['message']);
+            }
+
+            $locked->delete();
+        });
     }
 
     /** @return array<string, mixed> */

@@ -89,7 +89,7 @@ async function save() {
               <UInput v-model="outputQuantity" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Contoh: 950" variant="none" class="w-full" :ui="{ base: 'field' }" required /><span class="hint">Lebih besar dari nol dan tidak melebihi berat awal.</span>
             </UFormField>
             <UFormField label="Tanggal pengolahan *" name="processing_date" :error="submission.fieldErrors.value.processing_date" class="tx-field">
-              <UInput v-model="processingDate" type="date" variant="none" class="w-full" :ui="{ base: 'field' }" required /><span class="hint tx-desktop-only">Waktu pencatatan dikonfirmasi oleh server saat disimpan.</span>
+              <TransactionDatePicker v-model="processingDate" label="Tanggal pengolahan" /><span class="hint tx-desktop-only">Waktu pencatatan dikonfirmasi oleh server saat disimpan.</span>
             </UFormField>
             <UAlert v-if="submission.error.value" :color="submission.uncertain.value ? 'warning' : 'error'" variant="soft" :description="submission.error.value" class="tx-error" />
           </div>

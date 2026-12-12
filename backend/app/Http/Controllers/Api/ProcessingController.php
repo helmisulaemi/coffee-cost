@@ -7,6 +7,7 @@ use App\Http\Resources\ProcessingResource;
 use App\Models\Processing;
 use App\Services\IdempotentRequestService;
 use App\Services\ProcessingService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -51,6 +52,17 @@ class ProcessingController extends Controller
     public function show(Processing $processing): ProcessingResource
     {
         return new ProcessingResource($this->processings->detail($processing));
+    }
+
+    public function destroy(Processing $processing): JsonResponse
+    {
+        try {
+            $this->processings->delete($processing);
+        } catch (DomainException $exception) {
+            return response()->json(['message' => $exception->getMessage(), 'code' => 'DELETE_BLOCKED'], 409);
+        }
+
+        return response()->json(null, 204);
     }
 
     /** @return array{purchase_id: int, output_ingredient_id: int, input_quantity: string, output_quantity: string, processing_date: string} */

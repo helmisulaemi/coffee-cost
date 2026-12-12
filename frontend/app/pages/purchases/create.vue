@@ -73,7 +73,7 @@ async function save() {
               <USelect v-model="ingredientId" :items="ingredientOptions" placeholder="Pilih bahan baku" variant="none" class="w-full" :ui="{ base: 'field' }" />
             </UFormField>
             <UFormField label="Tanggal pembelian *" name="purchase_date" :error="submission.fieldErrors.value.purchase_date" class="tx-field">
-              <UInput v-model="purchaseDate" type="date" variant="none" class="w-full" :ui="{ base: 'field' }" required />
+              <TransactionDatePicker v-model="purchaseDate" label="Tanggal pembelian" no-future />
             </UFormField>
             <UFormField label="Jumlah *" name="quantity" :error="submission.fieldErrors.value.quantity" class="tx-field">
               <UInput v-model="amount" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Contoh: 1000" variant="none" class="w-full" :ui="{ base: 'field' }" required /><span class="hint">Satuan: {{ selectedIngredient?.unit || 'pilih bahan dahulu' }}</span>

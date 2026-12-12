@@ -140,9 +140,6 @@ onMounted(async () => {
       <p v-if="!pending && !items.length" class="tx-muted">
         Belum ada pembelian yang sesuai filter.
       </p>
-      <p class="tx-note tx-desktop-only">
-        Riwayat pembelian tidak dapat diedit atau dihapus. Alur koreksi belum tersedia.
-      </p>
     </div>
   </AppShell>
 </template>

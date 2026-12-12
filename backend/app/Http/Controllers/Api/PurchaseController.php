@@ -7,6 +7,7 @@ use App\Http\Resources\PurchaseResource;
 use App\Models\Purchase;
 use App\Services\IdempotentRequestService;
 use App\Services\PurchaseService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -54,6 +55,17 @@ class PurchaseController extends Controller
     public function show(Purchase $purchase): PurchaseResource
     {
         return new PurchaseResource($this->purchases->detail($purchase));
+    }
+
+    public function destroy(Purchase $purchase): JsonResponse
+    {
+        try {
+            $this->purchases->delete($purchase);
+        } catch (DomainException $exception) {
+            return response()->json(['message' => $exception->getMessage(), 'code' => 'DELETE_BLOCKED'], 409);
+        }
+
+        return response()->json(null, 204);
     }
 
     /** @return array{ingredient_id: int, purchase_date: string, quantity: string, total_price: string} */

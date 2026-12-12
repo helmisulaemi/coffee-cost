@@ -91,9 +91,9 @@ onMounted(load)
             </div><span :style="{ color: Number(item.difference) > 0 ? '#b45309' : '#166534' }">{{ Number(item.difference) > 0 ? '+' : '' }}{{ costPerUnit(item.difference || null, item.ingredient.unit) }} ({{ Number(item.difference_percent) > 0 ? '+' : '' }}{{ quantity(item.difference_percent || null, 2) }}%)</span>
           </div>
         </section>
-        <p class="tx-note">
-          Riwayat pembelian bersifat tetap pada P0. Perubahan atau penghapusan transaksi belum tersedia.
-        </p>
+        <div class="tx-detail-delete-row">
+          <TransactionDeleteAction v-if="item.deletion" :id="item.id" kind="purchase" :name="item.ingredient.name" :deletion="item.deletion" />
+        </div>
       </template>
     </div>
   </AppShell>

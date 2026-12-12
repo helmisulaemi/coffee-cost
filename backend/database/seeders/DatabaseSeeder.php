@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
         if (env('BREWCOST_DEMO_PASSWORD')) {
             User::query()->updateOrCreate(
                 ['email' => env('BREWCOST_DEMO_EMAIL', 'dimas@kedaimasdimas.id')],
-                ['name' => 'Dimas', 'shop_name' => 'Kedai Mas Dimas', 'password' => env('BREWCOST_DEMO_PASSWORD')],
+                ['name' => 'Mas Dimas', 'shop_name' => 'Kedai Mas Dimas', 'theme_preference' => 'light', 'password' => env('BREWCOST_DEMO_PASSWORD')],
             );
         }
     }
