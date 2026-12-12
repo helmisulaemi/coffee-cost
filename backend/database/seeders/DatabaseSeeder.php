@@ -15,11 +15,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(IngredientSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        if (env('BREWCOST_DEMO_PASSWORD')) {
+            User::query()->updateOrCreate(
+                ['email' => env('BREWCOST_DEMO_EMAIL', 'dimas@kedaimasdimas.id')],
+                ['name' => 'Dimas', 'shop_name' => 'Kedai Mas Dimas', 'password' => env('BREWCOST_DEMO_PASSWORD')],
+            );
+        }
     }
 }
