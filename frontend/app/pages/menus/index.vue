@@ -12,6 +12,7 @@ const status = ref('all')
 const sort = ref('name_asc')
 const filtered = computed(() => !!search.value.trim() || status.value !== 'all' || sort.value !== 'name_asc')
 const pending = ref(false)
+const mobileFiltersOpen = ref(false)
 const error = ref('')
 const statusOptions = [
   { label: 'Semua status', value: 'all' }, { label: 'Untung', value: 'PROFIT' },
@@ -61,8 +62,9 @@ function resetFilters() {
   <AppShell title="Menu & Resep" action action-to="/menus/create" action-label="Tambah Menu">
     <div class="menu-page">
       <div class="menu-heading">
-        <h1>Semua menu</h1><p>{{ summary.total }} menu · {{ summary.profit }} untung · {{ summary.loss }} rugi · {{ summary.break_even }} impas · {{ summary.incomplete }} belum lengkap</p>
+        <h1><span class="menu-list-desktop-title">Semua menu</span><span class="menu-list-mobile-title">Menu & Resep</span></h1><p><span class="menu-list-desktop-title">{{ summary.total }} menu · {{ summary.profit }} untung · {{ summary.loss }} rugi · {{ summary.break_even }} impas · {{ summary.incomplete }} belum lengkap</span><span class="menu-list-mobile-title">{{ summary.total }} menu · {{ summary.incomplete }} belum lengkap</span></p>
       </div>
+      <UButton to="/menus/create" label="Tambah Menu" color="primary" class="app-btn menu-list-mobile-add" />
       <div class="menu-list-filters">
         <UFormField label="Cari menu">
           <UInput v-model="search" placeholder="Cari menu..." variant="none" class="w-full" :ui="{ base: 'field' }" />
@@ -70,6 +72,17 @@ function resetFilters() {
           <USelect v-model="status" :items="statusOptions" variant="none" class="w-full" :ui="{ base: 'field' }" />
         </UFormField><UFormField label="Urutan">
           <USelect v-model="sort" :items="sortOptions" variant="none" class="w-full" :ui="{ base: 'field' }" />
+        </UFormField>
+      </div>
+      <UButton class="menu-list-mobile-filter" color="neutral" variant="outline" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
+        Status: {{ statusOptions.find(option => option.value === status)?.label.replace('Semua status', 'Semua') }} <span>Urut: {{ sortOptions.find(option => option.value === sort)?.label }}</span>
+      </UButton>
+      <div v-if="mobileFiltersOpen" class="menu-list-mobile-filter-fields card">
+        <UFormField label="Status keuntungan">
+          <USelect v-model="status" :items="statusOptions" class="w-full" />
+        </UFormField>
+        <UFormField label="Urutan">
+          <USelect v-model="sort" :items="sortOptions" class="w-full" />
         </UFormField>
       </div>
       <UAlert v-if="error" color="error" variant="soft" :description="error" class="menu-alert" />
@@ -99,6 +112,14 @@ function resetFilters() {
         </UTable><div class="menu-table-foot">
           <span>{{ total }} menu</span><div><UPagination v-if="total > 10" v-model:page="page" :total="total" :items-per-page="10" />{{ total ? (page - 1) * 10 + 1 : 0 }}–{{ Math.min(page * 10, total) }} dari {{ total }}</div>
         </div>
+      </div>
+      <div class="menu-list-mobile-cards">
+        <NuxtLink v-for="item in items" :key="item.id" :to="`/menus/${item.id}`" class="card menu-list-mobile-card">
+          <div class="menu-list-mobile-card-head"><strong>{{ item.name }}</strong><span :class="item.status === 'LOSS' ? 'menu-loss-text' : item.status === 'INCOMPLETE' ? 'menu-warning-text' : ''">{{ item.status_label }}</span></div>
+          <p>{{ item.recipe_count }} bahan · {{ item.status === 'INCOMPLETE' ? 'biaya belum tersedia' : `${Number(item.profit) < 0 ? 'rugi' : 'laba'} ${rupiahFlexible(Math.abs(Number(item.profit)))} · ${formatPercent(item.margin_percent)}` }}</p>
+          <div class="menu-list-mobile-card-facts"><div><small>Harga jual</small><strong>{{ rupiah(item.selling_price) }}</strong></div><div><small>Modal / gelas</small><strong>{{ rupiahFlexible(item.cost) }}</strong></div></div>
+        </NuxtLink>
+        <UPagination v-if="total > 10" v-model:page="page" :total="total" :items-per-page="10" />
       </div>
       <div v-if="!pending && !error && !items.length" class="menu-empty-state">
         <p>{{ filtered ? 'Tidak ada menu yang sesuai filter.' : 'Belum ada menu. Tambahkan menu pertama untuk mulai menghitung biaya dan laba.' }}</p>

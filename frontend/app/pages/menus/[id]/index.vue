@@ -27,9 +27,13 @@ onMounted(async () => {
       <template v-if="menu">
         <div class="menu-detail-title">
           <div><h1>{{ menu.name }}</h1><MenuStatusBadge :status="menu.status" /></div><span>Biaya saat ini · {{ shortDate(latestCostDate) }}</span>
+          <p class="menu-detail-mobile-status" :class="menu.status === 'PROFIT' ? 'menu-profit-text' : menu.status === 'LOSS' ? 'menu-loss-text' : 'menu-warning-text'">
+            {{ menu.status_label }} · {{ menu.recipe_count }} bahan
+          </p>
         </div>
+        <UButton :to="`/menus/${route.params.id}/edit`" label="Edit Menu" color="primary" class="app-btn menu-detail-mobile-edit" />
         <div class="menu-stat-grid">
-          <div><small>HARGA JUAL</small><strong>{{ rupiah(menu.selling_price) }}</strong><span>Per gelas</span></div><div><small>MODAL BAHAN</small><strong>{{ rupiah(menu.cost, 2) }}</strong><span>Per gelas</span></div><div><small>LABA PER GELAS</small><strong :class="menu.status === 'LOSS' ? 'menu-loss-text' : ''">{{ signedRupiah(menu.profit) }}</strong><span>{{ menu.status_label }}</span></div><div><small>MARGIN</small><strong :class="menu.status === 'LOSS' ? 'menu-loss-text' : ''">{{ formatPercent(menu.margin_percent) }}</strong><span>Dari harga jual</span></div>
+          <div><small>HARGA JUAL</small><strong>{{ rupiah(menu.selling_price) }}</strong><span>Per gelas</span></div><div><small>MODAL / GELAS</small><strong>{{ rupiah(menu.cost, 2) }}</strong><span>Per gelas</span></div><div><small>LABA / GELAS</small><strong :class="menu.status === 'LOSS' ? 'menu-loss-text' : menu.status === 'PROFIT' ? 'menu-profit-text' : ''">{{ signedRupiah(menu.profit) }}</strong><span>{{ menu.status_label }}</span></div><div><small>MARGIN</small><strong :class="menu.status === 'LOSS' ? 'menu-loss-text' : menu.status === 'PROFIT' ? 'menu-profit-text' : ''">{{ formatPercent(menu.margin_percent) }}</strong><span>Dari harga jual</span></div>
         </div>
         <div class="menu-detail-grid">
           <section class="card menu-breakdown">
@@ -39,6 +43,13 @@ onMounted(async () => {
               <div><strong>{{ item.name }}</strong><NuxtLink v-if="item.source_id" :to="`/${item.source_type === 'processing' ? 'processings' : 'purchases'}/${item.source_id}`" class="text-link">{{ item.source_type === 'processing' ? 'Pengolahan' : 'Pembelian' }} · {{ shortDate(item.source_date) }} →</NuxtLink><span v-else class="menu-warning-text">Biaya belum tersedia</span></div><span>{{ quantity(item.quantity) }} {{ item.unit }}</span><span>{{ costPerUnit(item.unit_cost, item.unit) }}</span><strong>{{ rupiahFlexible(item.subtotal) }}</strong>
             </div><div class="menu-breakdown-total">
               <span>TOTAL MODAL PER GELAS</span><strong>{{ rupiah(menu.cost, 2) }}</strong>
+            </div>
+            <div class="menu-breakdown-mobile">
+              <div v-for="item in menu.recipes" :key="item.ingredient_id" class="menu-breakdown-mobile-row">
+                <div><strong>{{ item.name }}</strong><small>{{ quantity(item.quantity) }} {{ item.unit }} · {{ costPerUnit(item.unit_cost, item.unit) }} · {{ item.source_type === 'processing' ? 'Pengolahan' : 'Pembelian' }} {{ shortDate(item.source_date) }}</small></div><strong>{{ rupiahFlexible(item.subtotal) }}</strong>
+              </div><div class="menu-breakdown-mobile-total">
+                <strong>Total modal</strong><strong>{{ rupiah(menu.cost, 2) }}</strong>
+              </div>
             </div>
           </section>
           <aside class="card menu-composition-panel">

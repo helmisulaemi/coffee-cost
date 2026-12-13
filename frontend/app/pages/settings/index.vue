@@ -39,7 +39,7 @@ async function save() {
   <AppShell title="Pengaturan">
     <div class="menu-page settings-page">
       <div class="menu-heading">
-        <h1>Pengaturan akun</h1><p>Kelola identitas pengguna dan tampilan BrewCost.</p>
+        <h1><span class="settings-desktop-copy">Pengaturan akun</span><span class="settings-mobile-copy">Profil</span></h1><p><span class="settings-desktop-copy">Kelola identitas pengguna dan tampilan BrewCost.</span><span class="settings-mobile-copy">Informasi akun dan kedai.</span></p>
       </div><SettingsTabs />
       <UAlert v-if="loadError" color="error" variant="soft" :description="loadError" class="menu-alert" />
       <div class="settings-grid">

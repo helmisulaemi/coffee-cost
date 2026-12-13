@@ -85,7 +85,7 @@ function beforeUnload(event: BeforeUnloadEvent) {
   if (dirty.value || saveRequest.uncertain.value) { event.preventDefault(); event.returnValue = '' }
 }
 function confirmLeave(path: string): boolean {
-  if (path.startsWith('/login')) return true
+  if (path.startsWith('/login') || path.startsWith('/session-expired')) return true
   if (skipGuard || (!dirty.value && !saveRequest.uncertain.value)) return true
   pendingRoute = path
   leaveOpen.value = true
@@ -142,6 +142,9 @@ async function retrySave() { await finishSave(await saveRequest.retry<{ data: Me
       <div class="menu-topline">
         <NuxtLink :to="props.menuId ? `/menus/${props.menuId}` : '/menus'" class="text-link">← {{ props.menuId ? `Detail ${name}` : 'Menu & Resep' }}</NuxtLink><span>{{ props.menuId ? (dirty ? 'Perubahan belum disimpan' : 'Belum ada perubahan') : 'Biaya bahan mengikuti sumber terkini' }}</span>
       </div>
+      <div class="menu-mobile-heading">
+        <h1>{{ mode }}</h1><p><span class="menu-mobile-heading-copy">Resep dan biaya per gelas</span><span class="menu-tablet-heading-copy">Susun bahan resep dan lihat perhitungan biaya per gelas.</span></p>
+      </div>
       <UAlert v-if="loadError" color="error" variant="soft" :description="loadError" class="menu-alert" />
       <div class="menu-form-grid">
         <form class="menu-form-main" @submit.prevent="save">
@@ -160,6 +163,12 @@ async function retrySave() { await finishSave(await saveRequest.retry<{ data: Me
           </section>
           <section class="card menu-panel menu-recipe">
             <h2>Resep per gelas</h2><p>{{ selectedIngredientCount }} bahan · biaya mengikuti sumber pembelian atau pengolahan terkini.</p>
+            <div class="menu-tablet-recipe-head">
+              <h2>Bahan resep · {{ selectedIngredientCount }} bahan</h2><p>Jumlah memakai satuan dasar bahan. Biaya satuan dibaca dari sumber terbaru.</p>
+            </div>
+            <div class="menu-mobile-recipe-head">
+              <div><h2>Bahan resep · {{ selectedIngredientCount }} bahan</h2><p>Satuan & biaya otomatis</p></div><UButton label="+ Bahan" color="neutral" variant="outline" :disabled="!canAdd || locked" @click="addRow()" />
+            </div>
             <div class="menu-recipe-head">
               <span>BAHAN</span><span>JUMLAH</span><span>SATUAN</span><span>BIAYA/SATUAN</span><span>SUBTOTAL</span>
             </div>
@@ -176,6 +185,11 @@ async function retrySave() { await finishSave(await saveRequest.retry<{ data: Me
               Bahan yang sudah dipilih tidak ditawarkan lagi. Biaya baris dibaca dari sumber terbaru.
             </p>
           </section>
+          <div class="menu-mobile-issues">
+            <UAlert v-if="preview?.status === 'INCOMPLETE'" color="warning" variant="soft" :description="`Biaya ${preview.missing_ingredients.join(', ')} belum tersedia. Modal dan laba belum dapat dihitung.`" /><div v-if="missingActions.length" class="menu-repair-links">
+              <UButton v-for="action in missingActions" :key="action.to" :to="action.to" :label="action.label" color="warning" variant="link" />
+            </div><UAlert v-if="previewError" color="error" variant="soft" :description="previewError" />
+          </div>
           <UAlert v-if="saveRequest.error.value" :color="saveRequest.uncertain.value ? 'warning' : 'error'" variant="soft" :description="saveRequest.error.value" class="menu-alert" />
           <div v-if="saveRequest.uncertain.value" class="menu-recovery-actions">
             <UButton label="Periksa status" color="neutral" variant="outline" :loading="saveRequest.pending.value" :disabled="saveRequest.pending.value" @click="checkStatus" /><UButton label="Coba kembali" color="warning" variant="soft" :disabled="saveRequest.pending.value" @click="retrySave" />
@@ -185,6 +199,28 @@ async function retrySave() { await finishSave(await saveRequest.retry<{ data: Me
           </div>
         </form>
         <aside class="card menu-panel menu-summary">
+          <div class="menu-tablet-summary">
+            <h2>Ringkasan biaya</h2><p>{{ selectedIngredientCount }} bahan dalam resep</p><div class="menu-tablet-summary-facts">
+              <div><small>Harga jual</small><strong>{{ rupiah(apiPrice || null) }}</strong></div><div><small>Modal / gelas</small><strong>{{ rupiah(preview?.cost ?? null, 2) }}</strong></div><div><small>Laba / gelas</small><strong :class="preview?.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">{{ signedRupiah(preview?.profit ?? null) }}</strong></div>
+            </div><p v-if="preview?.status === 'INCOMPLETE'" class="menu-warning-text">
+              Biaya belum lengkap · margin —
+            </p><p v-else-if="preview" :class="preview.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">
+              Margin {{ formatPercent(preview.margin_percent) }} · {{ preview.status_label }}
+            </p><div class="menu-tablet-summary-bar">
+              <span :style="{ width: preview?.cost && numericPrice ? `${Math.min(100, Number(preview.cost) / numericPrice * 100)}%` : '0%' }" />
+            </div><small>Pratinjau berubah saat jumlah, bahan, atau harga jual diubah.</small>
+          </div>
+          <div class="menu-mobile-summary">
+            <h2>Ringkasan biaya · {{ selectedIngredientCount }} bahan</h2><div class="menu-mobile-summary-facts">
+              <div><small>Harga jual</small><strong>{{ rupiah(apiPrice || null) }}</strong></div><div><small>Modal / gelas</small><strong>{{ rupiah(preview?.cost ?? null, 2) }}</strong></div>
+            </div><p v-if="preview?.status === 'INCOMPLETE'" class="menu-warning-text">
+              Biaya belum lengkap · laba dan margin —
+            </p><p v-else-if="preview" :class="preview.status === 'LOSS' ? 'menu-loss-text' : 'menu-profit-text'">
+              {{ preview.status === 'LOSS' ? 'Rugi' : 'Untung' }} {{ signedRupiah(preview.profit) }} · margin {{ formatPercent(preview.margin_percent) }}
+            </p><p v-else>
+              Lengkapi resep untuk melihat modal.
+            </p>
+          </div>
           <h2>Ringkasan per gelas</h2><p>Pratinjau berdasarkan biaya bahan saat ini</p><div class="menu-summary-line">
             <span>Jumlah bahan</span><strong>{{ selectedIngredientCount }}</strong>
           </div><div class="menu-summary-line">

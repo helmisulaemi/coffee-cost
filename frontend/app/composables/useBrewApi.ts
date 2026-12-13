@@ -124,6 +124,14 @@ export interface MenuSummary {
 
 export type MenuPreview = Omit<MenuSummary, 'id' | 'name'>
 export interface MenuCounts { total: number, profit: number, loss: number, break_even: number, incomplete: number }
+export interface DashboardOverview {
+  recorded_date: string | null
+  summary: { ingredients: number, menus: number, profit: number, loss: number, break_even: number, incomplete: number }
+  margins: Array<{ id: number, name: string, margin_percent: string }>
+  attention: Array<Pick<MenuSummary, 'id' | 'name' | 'selling_price' | 'cost' | 'profit' | 'margin_percent' | 'status' | 'status_label'>>
+  latest_purchases: Array<{ id: number, purchase_date: string, quantity: string, total_price: string, unit_cost: string, ingredient: { id: number, name: string, unit: string } }>
+  cost_change: { ingredient: { id: number, name: string, unit: string }, purchase_date: string, previous_unit_cost: string, current_unit_cost: string, difference: string, difference_percent: string | null } | null
+}
 export interface BrewUser { id: number, name: string, email: string, shop_name: string | null, theme_preference: 'light' | 'dark' | 'system' }
 
 export function missingCostActions(recipes: MenuRecipe[]) {
@@ -150,9 +158,9 @@ export function useBrewApi() {
       })
     } catch (error) {
       const status = error as { status?: number, statusCode?: number }
-      if ((status.status === 401 || status.statusCode === 401) && token.value) {
+      if ([401, 419].includes(status.status || status.statusCode || 0) && token.value) {
         token.value = null
-        if (import.meta.client) await navigateTo({ path: '/login', query: { redirect: window.location.pathname + window.location.search } })
+        if (import.meta.client) await navigateTo({ path: '/session-expired', query: { redirect: window.location.pathname + window.location.search } })
       }
       throw error
     }

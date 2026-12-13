@@ -47,6 +47,12 @@ class MenuService
     }
 
     /** @return array<int, array<string, mixed>> */
+    public function summaries(): array
+    {
+        return $this->all()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
     public function options(): array
     {
         return Ingredient::query()->with(['purchases', 'processings'])->orderBy('name')->get()

@@ -6,6 +6,7 @@
 @import '@nuxt/ui';
 @import './transactions.css';
 @import './menu.css';
+@import './dashboard.css';
 
 :root {
   font-family: 'Public Sans', Arial, sans-serif;
@@ -53,6 +54,10 @@ a {
   --soft: #09090b;
   --accent: #27272a;
 }
+.dark .text-link { color: #86efac; }
+.dark .menu-profit-text { color: #6ee7b7; }
+.dark .menu-loss-text { color: #fb7185; }
+.dark .menu-warning-text { color: #fbbf24 !important; }
 .app-btn {
   display: inline-flex;
   justify-content: center;

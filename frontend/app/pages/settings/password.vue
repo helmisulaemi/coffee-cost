@@ -27,7 +27,7 @@ async function save() {
   <AppShell title="Pengaturan">
     <div class="menu-page settings-page">
       <div class="menu-heading">
-        <h1>Pengaturan akun</h1><p>Perbarui kata sandi untuk menjaga akses akun.</p>
+        <h1><span class="settings-desktop-copy">Pengaturan akun</span><span class="settings-mobile-copy">Kata Sandi</span></h1><p><span class="settings-desktop-copy">Perbarui kata sandi untuk menjaga akses akun.</span><span class="settings-mobile-copy">Gunakan kata sandi yang belum pernah dipakai.</span></p>
       </div><SettingsTabs />
       <div class="settings-grid">
         <form class="card settings-profile settings-password" @submit.prevent="save">
@@ -52,7 +52,7 @@ async function save() {
               Gunakan minimal 8 karakter. Kata sandi baru dan konfirmasi harus sama.
             </p><UAlert v-if="saveRequest.error.value" :color="saveRequest.uncertain.value ? 'warning' : 'error'" variant="soft" :description="saveRequest.error.value" class="menu-alert" />
           </div><div class="settings-form-actions">
-            <UButton type="submit" label="Simpan Kata Sandi" color="primary" class="app-btn" :loading="saveRequest.pending.value" :disabled="saveRequest.pending.value" />
+            <UButton type="submit" label="Perbarui Kata Sandi" color="primary" class="app-btn" :loading="saveRequest.pending.value" :disabled="saveRequest.pending.value" />
           </div>
         </form>
         <aside class="card settings-side">

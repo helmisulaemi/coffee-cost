@@ -2,6 +2,7 @@
 const props = defineProps<{ title: string, action?: boolean, actionTo?: string, actionLabel?: string }>()
 const route = useRoute()
 const drawer = ref(false)
+const tabletExpanded = ref(false)
 const { request, token } = useBrewApi()
 const { user, refresh } = useBrewUser()
 const initials = computed(() => user.value?.name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase() || 'MD')
@@ -28,20 +29,27 @@ async function logout() {
   user.value = null
   await navigateTo('/login')
 }
+function toggleNavigation() {
+  if (import.meta.client && window.matchMedia('(min-width: 701px) and (max-width: 980px)').matches) tabletExpanded.value = !tabletExpanded.value
+  else drawer.value = !drawer.value
+}
 watch(
   () => route.fullPath,
   () => {
     drawer.value = false
+    tabletExpanded.value = false
   }
 )
 </script>
 
 <template>
   <div class="shell">
-    <aside class="sidebar" :class="{ open: drawer }">
+    <aside class="sidebar" :class="{ 'open': drawer, 'tablet-expanded': tabletExpanded }">
       <div class="sidebar-head">
+        <span class="tablet-brand">B</span>
         <BrewLogo />
         <p>{{ user?.shop_name || 'Kedai Mas Dimas' }}</p>
+        <UButton class="mobile-drawer-close" color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Tutup navigasi" @click="drawer = false" />
       </div>
       <div class="sidebar-search">
         <UInput
@@ -94,10 +102,10 @@ watch(
       </div>
     </aside>
     <button
-      v-if="drawer"
+      v-if="drawer || tabletExpanded"
       class="drawer-backdrop"
       aria-label="Tutup navigasi"
-      @click="drawer = false"
+      @click="drawer = false; tabletExpanded = false"
     />
     <div class="shell-main">
       <header class="topbar">
@@ -107,7 +115,8 @@ watch(
           variant="ghost"
           icon="i-lucide-menu"
           aria-label="Buka navigasi"
-          @click="drawer = !drawer"
+          :aria-expanded="drawer || tabletExpanded"
+          @click="toggleNavigation"
         /><span>{{ props.title }}</span>
         <div class="topbar-actions">
           <UButton v-if="action" :to="actionTo || '/ingredients/create'" color="primary" icon="i-lucide-plus" class="app-btn" :label="actionLabel || 'Tambah Bahan'" />
@@ -144,6 +153,8 @@ watch(
 .sidebar-head {
   padding: 20px 20px 0;
 }
+.tablet-brand { display: none; }
+.mobile-drawer-close { display: none; }
 .sidebar-head p {
   font-size: 12px;
   color: var(--muted);
@@ -186,6 +197,9 @@ watch(
   background: #e4e4e7;
   color: var(--text);
 }
+.dark .sidebar { background: #27272a; }
+.dark .nav-item.active { background: #3f3f46; }
+.dark .avatar { background: #3f3f46; color: #fafafa; }
 .nav-item.unavailable {
   cursor: default;
 }
@@ -254,8 +268,35 @@ watch(
 .drawer-backdrop {
   display: none;
 }
+@media (min-width: 701px) and (max-width: 980px) {
+  .content { padding: 20px; }
+  .sidebar { width: 64px; }
+  .sidebar-head { display: flex; justify-content: center; padding: 24px 0 80px; }
+  .tablet-brand { display: block; color: var(--brand-dark); font-size: 18px; font-weight: 700; }
+  .sidebar-head :deep(.brew-logo), .sidebar-head p, .sidebar-search, .nav-heading, .nav-item span:not(.iconify), .sidebar-footer > div:not(.avatar), .sidebar-footer > button { display: none; }
+  .sidebar nav { padding: 0 8px; }
+  .nav-item { height: 44px; justify-content: center; padding: 0; margin-bottom: 8px; background: var(--surface); }
+  .nav-item .iconify { font-size: 20px; }
+  .sidebar-footer { justify-content: center; padding: 18px 0; }
+  .topbar-actions .app-btn { display: none; }
+  .mobile-avatar { display: flex; width: 32px; height: 32px; }
+  .sidebar.tablet-expanded { position: fixed; z-index: 31; width: 256px; }
+  .sidebar.tablet-expanded .sidebar-head { display: block; padding: 20px 20px 0; }
+  .sidebar.tablet-expanded .tablet-brand { display: none; }
+  .sidebar.tablet-expanded .sidebar-head :deep(.brew-logo) { display: flex; }
+  .sidebar.tablet-expanded .sidebar-head p, .sidebar.tablet-expanded .nav-heading, .sidebar.tablet-expanded .sidebar-footer > div:not(.avatar) { display: block; }
+  .sidebar.tablet-expanded .nav-item span:not(.iconify), .sidebar.tablet-expanded .sidebar-footer > button { display: inline; }
+  .sidebar.tablet-expanded .sidebar-search { display: block; }
+  .sidebar.tablet-expanded nav { padding: 0 20px; }
+  .sidebar.tablet-expanded .nav-item { display: flex; justify-content: flex-start; padding: 0 12px; background: transparent; margin-bottom: 0; }
+  .sidebar.tablet-expanded .nav-item.active { background: var(--accent); }
+  .sidebar.tablet-expanded .sidebar-footer { justify-content: flex-start; padding: 20px 16px; }
+  .sidebar.tablet-expanded .sidebar-footer > div:not(.avatar) { display: block; }
+  .drawer-backdrop { display: block; position: fixed; z-index: 20; inset: 0; background: #0006; border: 0; }
+}
 @media (max-width: 700px) {
   .sidebar {
+    width: min(300px, 85vw);
     position: fixed;
     z-index: 30;
     transform: translateX(-100%);
@@ -265,6 +306,14 @@ watch(
   .sidebar.open {
     transform: none;
   }
+  .sidebar-head { position: relative; padding: 22px 20px 0; }
+  .sidebar-head :deep(.brew-logo img), .sidebar-head p, .nav-heading, .nav-item .iconify { display: none; }
+  .mobile-drawer-close { display: flex; position: absolute; right: 14px; top: 16px; }
+  .sidebar-search { padding: 34px 16px 12px; }
+  .sidebar-search .field { min-height: 44px; }
+  .sidebar nav { padding: 0 16px; }
+  .nav-item { height: 56px; padding: 0 14px; font-size: 14px; }
+  .sidebar-footer { margin: 0 16px 16px; border: 0; background: var(--soft); border-radius: 8px; padding: 12px; }
   .drawer-backdrop {
     display: block;
     position: fixed;

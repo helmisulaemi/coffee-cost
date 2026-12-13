@@ -131,30 +131,46 @@ async function remove() {
     <section class="list-heading">
       <div>
         <h1 class="page-title">
-          <span class="desktop-copy">Semua bahan</span><span class="mobile-copy">Data Bahan</span>
+          <span class="desktop-copy">Semua bahan</span><span class="tablet-copy">Data Bahan</span><span class="mobile-copy">Data Bahan</span>
         </h1>
         <p class="page-subtitle desktop-copy">
           Biaya satuan mengikuti pembelian atau pengolahan terbaru.
+        </p>
+        <p class="page-subtitle tablet-copy">
+          {{ total }} bahan · biaya satuan dari sumber terbaru
         </p>
         <p class="page-subtitle mobile-copy">
           {{ total }} bahan · biaya dari sumber terbaru
         </p>
       </div>
       <UButton to="/ingredients/create" color="primary" class="app-btn mobile-add" label="Tambah Bahan" />
+      <UButton to="/ingredients/create" color="primary" class="app-btn tablet-add" label="Tambah Bahan" />
     </section>
     <div class="filters">
       <div class="search-filter">
-        <label class="field-label" for="search">Cari bahan</label><UInput variant="none" id="search" v-model="search" class="w-full" :ui="{ base: 'field' }" placeholder="Cari bahan..." />
+        <label class="field-label" for="search">Cari bahan</label><UInput id="search" v-model="search" variant="none" class="w-full" :ui="{ base: 'field' }" placeholder="Cari bahan..." />
       </div>
       <div>
-        <label class="field-label" for="type">Jenis</label><USelect variant="none" id="type" v-model="type" :items="typeOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="type">Jenis</label><USelect id="type" v-model="type" variant="none" :items="typeOptions" class="w-full" :ui="{ base: 'field' }" />
       </div>
       <div>
-        <label class="field-label" for="unit">Satuan</label><USelect variant="none" id="unit" v-model="unit" :items="unitOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="unit">Satuan</label><USelect id="unit" v-model="unit" variant="none" :items="unitOptions" class="w-full" :ui="{ base: 'field' }" />
       </div>
       <div>
-        <label class="field-label" for="cost">Status biaya</label><USelect variant="none" id="cost" v-model="cost" :items="costOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="cost">Status biaya</label><USelect id="cost" v-model="cost" variant="none" :items="costOptions" class="w-full" :ui="{ base: 'field' }" />
       </div>
+    </div>
+    <UButton class="tablet-filter-summary" color="neutral" variant="outline" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
+      Jenis: {{ type === 'all' ? 'Semua' : ingredientType(type) }} <span>Status: {{ cost === 'all' ? 'Semua' : cost === 'missing' ? 'Belum ada' : 'Tersedia' }}</span>
+    </UButton>
+    <div v-if="mobileFiltersOpen" class="tablet-filter-panel card">
+      <UFormField label="Jenis">
+        <USelect v-model="type" :items="typeOptions" class="w-full" />
+      </UFormField><UFormField label="Satuan">
+        <USelect v-model="unit" :items="unitOptions" class="w-full" />
+      </UFormField><UFormField label="Status biaya">
+        <USelect v-model="cost" :items="costOptions" class="w-full" />
+      </UFormField>
     </div>
     <UButton v-if="activeFilters" color="primary" variant="link" class="reset text-link" label="Reset filter" @click="reset" />
     <div v-if="error" class="alert error list-error" role="alert">
@@ -178,11 +194,13 @@ async function remove() {
           <UBadge :color="row.original.unit_cost === null ? 'warning' : 'success'" variant="soft" :label="row.original.unit_cost === null ? 'Belum tersedia' : 'Tersedia'" />
         </template>
         <template #actions-cell="{ row }">
-          <UDropdownMenu :items="[
-            { label: 'Detail', to: `/ingredients/${row.original.id}` },
-            { label: 'Edit', to: `/ingredients/${row.original.id}/edit` },
-            { label: 'Hapus', color: 'error', disabled: row.original.is_referenced, onSelect: () => openDelete(row.original) }
-          ]">
+          <UDropdownMenu
+            :items="[
+              { label: 'Detail', to: `/ingredients/${row.original.id}` },
+              { label: 'Edit', to: `/ingredients/${row.original.id}/edit` },
+              { label: 'Hapus', color: 'error', disabled: row.original.is_referenced, onSelect: () => openDelete(row.original) }
+            ]"
+          >
             <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :aria-label="`Aksi ${row.original.name}`" />
           </UDropdownMenu>
         </template>
@@ -213,6 +231,16 @@ async function remove() {
         </div>
       </div>
     </div>
+    <div class="card tablet-ingredient-list">
+      <div class="tablet-ingredient-head">
+        <span>Bahan</span><span>Biaya satuan</span><span>Sumber biaya</span><span>Status</span>
+      </div>
+      <NuxtLink v-for="item in items" :key="item.id" :to="`/ingredients/${item.id}`" class="tablet-ingredient-row"><div><strong>{{ item.name }}</strong><small>{{ item.type === 'raw' ? 'Baku' : 'Olahan' }} · {{ item.unit }}</small></div><strong>{{ costLabel(item) }}</strong><span>{{ item.cost_source ? `${item.cost_source} ${shortDate(item.cost_date)}` : 'Belum ada sumber' }}</span><span :class="item.unit_cost === null ? 'menu-warning-text' : 'menu-profit-text'">{{ item.unit_cost === null ? 'Belum ada' : 'Tersedia' }}</span></NuxtLink>
+      <p v-if="!pending && !items.length">
+        {{ activeFilters ? 'Tidak ada bahan yang sesuai filter.' : 'Belum ada bahan.' }}
+      </p>
+      <UPagination v-if="total > pageSize" v-model:page="page" :total="total" :items-per-page="pageSize" />
+    </div>
     <div class="mobile-list">
       <UButton
         class="mobile-filters"
@@ -225,9 +253,9 @@ async function remove() {
         <span>Jenis: {{ type !== 'all' ? ingredientType(type) : 'Semua' }}</span><span>Satuan: {{ unit === 'all' ? 'Semua' : unit }}</span><span>Status biaya</span>
       </UButton>
       <div v-if="mobileFiltersOpen" class="mobile-filter-panel card">
-        <label class="field-label" for="mobile-type">Jenis</label><USelect variant="none" id="mobile-type" v-model="type" :items="typeOptions" class="w-full" :ui="{ base: 'field' }" />
-        <label class="field-label" for="mobile-unit">Satuan</label><USelect variant="none" id="mobile-unit" v-model="unit" :items="unitOptions" class="w-full" :ui="{ base: 'field' }" />
-        <label class="field-label" for="mobile-cost">Status biaya</label><USelect variant="none" id="mobile-cost" v-model="cost" :items="costOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="mobile-type">Jenis</label><USelect id="mobile-type" v-model="type" variant="none" :items="typeOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="mobile-unit">Satuan</label><USelect id="mobile-unit" v-model="unit" variant="none" :items="unitOptions" class="w-full" :ui="{ base: 'field' }" />
+        <label class="field-label" for="mobile-cost">Status biaya</label><USelect id="mobile-cost" v-model="cost" variant="none" :items="costOptions" class="w-full" :ui="{ base: 'field' }" />
         <UButton class="app-btn" color="primary" label="Terapkan" @click="mobileFiltersOpen = false" />
       </div>
       <p v-if="pending && !items.length" class="hint">
@@ -272,6 +300,7 @@ async function remove() {
 </template>
 
 <style scoped>
+.tablet-copy, .tablet-add, .tablet-filter-summary, .tablet-filter-panel, .tablet-ingredient-list { display: none; }
 .mobile-copy {
   display: none;
 }
@@ -608,5 +637,28 @@ async function remove() {
     width: 100%;
     margin-top: 16px;
   }
+}
+@media (min-width: 701px) and (max-width: 980px) {
+  .list-heading { margin-bottom: 30px; }
+  .list-heading .desktop-copy { display: none; }
+  .tablet-copy { display: block; }
+  .list-heading .page-title { font-size: 20px; font-weight: 600; }
+  .tablet-add { display: flex; min-width: 160px; }
+  .filters { display: inline-grid; grid-template-columns: 1fr; width: 56%; margin: 0 1.5% 20px 0; vertical-align: top; }
+  .filters > div:not(.search-filter) { display: none; }
+  .filters .search-filter > label { display: none; }
+  .filters .field { height: 44px; }
+  .tablet-filter-summary { display: inline-flex; justify-content: space-between; width: 42%; min-height: 44px; margin: 0 0 20px; vertical-align: top; font-size: 12px; }
+  .tablet-filter-panel { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; padding: 14px; margin-bottom: 16px; }
+  .desktop-table { display: none; }
+  .tablet-ingredient-list { display: block; padding: 0 15px; }
+  .tablet-ingredient-head, .tablet-ingredient-row { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.65fr); gap: 12px; align-items: center; }
+  .tablet-ingredient-head { min-height: 52px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .tablet-ingredient-row { min-height: 91px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .tablet-ingredient-row:last-of-type { border-bottom: 0; }
+  .tablet-ingredient-row strong { font-size: 13px; font-weight: 600; }
+  .tablet-ingredient-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .tablet-ingredient-row > span:nth-last-child(2) { color: var(--muted); }
+  .tablet-ingredient-list > p { color: var(--muted); padding: 18px 0; }
 }
 </style>
